@@ -1,0 +1,6 @@
+{
+  "title": "Going Ghost",
+  "author": "Aftonstjarna",
+  "version": "1.0.0",
+  "description": "Kills Garrett immediately when detected, when a hostile enemy reaches Alert Level 3, or when a hostile enemy enters combat against you. Configurable via cam_user.cfg or MCM."
+}

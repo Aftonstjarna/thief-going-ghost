@@ -1,0 +1,345 @@
+// Going Ghost mod (going_ghost.kpf)
+// Kills Garrett immediately when detected, when a hostile enemy reaches
+// Alert Level 3, or when a hostile enemy enters combat against you.
+
+if ("g_GoingGhostOverlay" in getroottable() && g_GoingGhostOverlay != null) {
+	try {
+		DarkOverlay.RemoveHandler(g_GoingGhostOverlay);
+	} catch (e) {
+	}
+	g_GoingGhostOverlay = null;
+}
+
+g_GoingGhostState <- {
+	initialized = false,
+	lastPlayer = 0,
+	lastSimTime = -1,
+	lastLinkCheck = -1,
+	killed = false
+};
+
+class GoingGhostOverlay extends IDarkOverlayHandler {
+	function GetConfigInt(name, defaultVal) {
+		if (Engine.ConfigIsDefined(name)) {
+			local v = int_ref();
+			Engine.ConfigGetInt(name, v);
+			return v.tointeger();
+		}
+		return defaultVal;
+	}
+
+	function HasMetaPropSafe(obj, name) {
+		local mp = Object.Named(name);
+		if (mp == 0) {
+			return false;
+		}
+		return Object.HasMetaProperty(obj, mp);
+	}
+
+	function DescribeObj(obj) {
+		if (obj <= 0 || !Object.Exists(obj)) {
+			return "obj(" + obj + ")";
+		}
+		local name = Object.GetName(obj);
+		if (name == null || name == "") {
+			local arch = Object.Archetype(obj);
+			if (arch != 0) {
+				name = Object.GetName(arch);
+			}
+		}
+		if (name == null || name == "") {
+			name = "obj";
+		}
+		return name + " (" + obj + ")";
+	}
+
+	function IsActiveHostileAI(ai, player) {
+		if (ai <= 0 || ai == player || !Object.Exists(ai)) {
+			return false;
+		}
+		if (HasMetaPropSafe(ai, "M-KnockedOut") || HasMetaPropSafe(ai, "M-AI-Stasis")) {
+			return false;
+		}
+		if (Property.Possessed(ai, "AI_Mode")) {
+			local mode = Property.Get(ai, "AI_Mode");
+			// 0 = Asleep, 5 = Dead
+			if (mode == 0 || mode == 5) {
+				return false;
+			}
+		}
+		if (Property.Possessed(ai, "HitPoints") && Property.Get(ai, "HitPoints") <= 0) {
+			return false;
+		}
+		if (Property.Possessed(ai, "AI_Team")) {
+			// 0 = Good (player team), 1 = Neutral
+			if (Property.Get(ai, "AI_Team") <= 1) {
+				return false;
+			}
+		}
+		if (Property.Possessed(ai, "NoStatDetect") && Property.Get(ai, "NoStatDetect")) {
+			return false;
+		}
+		return true;
+	}
+
+	function IsLivingRivalAI(ai, dest, player) {
+		if (dest == player || dest <= 0 || !Object.Exists(dest)) {
+			return false;
+		}
+		if (!Property.Possessed(dest, "AI_Team")) {
+			return false;
+		}
+		local aiTeam = Property.Possessed(ai, "AI_Team") ? Property.Get(ai, "AI_Team") : 2;
+		local destTeam = Property.Get(dest, "AI_Team");
+		if (destTeam <= 1 || destTeam == aiTeam) {
+			return false;
+		}
+		if (HasMetaPropSafe(dest, "M-KnockedOut")) {
+			return false;
+		}
+		if (Property.Possessed(dest, "AI_Mode") && Property.Get(dest, "AI_Mode") == 5) {
+			return false;
+		}
+		return true;
+	}
+
+	function HasExclusiveOtherAttack(ai, player) {
+		local hasPlayerAttack = false;
+		local hasOtherAttack = false;
+		foreach (l in Link.GetAll("AIAttack", ai, 0)) {
+			if (sLink(l).dest == player) {
+				hasPlayerAttack = true;
+			} else {
+				hasOtherAttack = true;
+			}
+		}
+		return (hasOtherAttack && !hasPlayerAttack);
+	}
+
+	function CheckDetected(player) {
+		foreach (l in Link.GetAll("AIAwareness", 0, player)) {
+			local ai = sLink(l).source;
+			if (ai <= 0 || ai == player || !Object.Exists(ai)) {
+				continue;
+			}
+			if (!Object.InheritsFrom(ai, "Creature")) {
+				continue;
+			}
+			if (Property.Possessed(ai, "NoStatDetect") && Property.Get(ai, "NoStatDetect")) {
+				continue;
+			}
+			if (HasMetaPropSafe(ai, "M-KnockedOut") || HasMetaPropSafe(ai, "M-AI-Stasis")) {
+				continue;
+			}
+			if (Property.Possessed(ai, "AI_Mode") && Property.Get(ai, "AI_Mode") == 5) {
+				continue;
+			}
+			if (Property.Possessed(ai, "HitPoints") && Property.Get(ai, "HitPoints") <= 0) {
+				continue;
+			}
+			if (LinkTools.LinkGetData(l, "Level") >= 3 && AI.GetAlertLevel(ai) >= 3) {
+				return {
+					ai = ai,
+					reason = "[GOING GHOST] Detected by " + DescribeObj(ai)
+				};
+			}
+		}
+
+		if (Quest.Exists("DrAchDetected") && Quest.Get("DrAchDetected") != 0) {
+			return {
+				ai = 0,
+				reason = "[GOING GHOST] Detected"
+			};
+		}
+		return null;
+	}
+
+	function CheckCombat(player, ignoreRival) {
+		foreach (l in Link.GetAll("AIAttack", 0, player)) {
+			local src = sLink(l).source;
+			if (IsActiveHostileAI(src, player)) {
+				return {
+					ai = src,
+					reason = "[GOING GHOST] Combat: " + DescribeObj(src)
+				};
+			}
+		}
+
+		foreach (l in Link.GetAll("AITarget", 0, player)) {
+			local src = sLink(l).source;
+			if (IsActiveHostileAI(src, player)) {
+				return {
+					ai = src,
+					reason = "[GOING GHOST] Combat: " + DescribeObj(src)
+				};
+			}
+		}
+
+		foreach (l in Link.GetAll("AIAwareness", 0, player)) {
+			local ai = sLink(l).source;
+			if (!IsActiveHostileAI(ai, player)) {
+				continue;
+			}
+			local aiMode = Property.Possessed(ai, "AI_Mode") ? Property.Get(ai, "AI_Mode") : 0;
+			if (aiMode == 4 && !(ignoreRival && HasExclusiveOtherAttack(ai, player))) {
+				return {
+					ai = ai,
+					reason = "[GOING GHOST] Combat: " + DescribeObj(ai)
+				};
+			}
+		}
+
+		return null;
+	}
+
+	function CheckAlert3(player, ignoreRival) {
+		foreach (l in Link.GetAll("AIAwareness", 0, player)) {
+			local ai = sLink(l).source;
+			if (!IsActiveHostileAI(ai, player)) {
+				continue;
+			}
+			if (AI.GetAlertLevel(ai) >= 3 && !(ignoreRival && HasExclusiveOtherAttack(ai, player))) {
+				return {
+					ai = ai,
+					reason = "[GOING GHOST] Alert 3: " + DescribeObj(ai)
+				};
+			}
+		}
+
+		foreach (l in Link.GetAll("AIInvest", 0, 0)) {
+			local ai = sLink(l).source;
+			local dest = sLink(l).dest;
+			if (!IsActiveHostileAI(ai, player)) {
+				continue;
+			}
+			if (ignoreRival && (IsLivingRivalAI(ai, dest, player) || HasExclusiveOtherAttack(ai, player))) {
+				continue;
+			}
+			if (AI.GetAlertLevel(ai) >= 3) {
+				return {
+					ai = ai,
+					reason = "[GOING GHOST] Alert 3: " + DescribeObj(ai)
+				};
+			}
+		}
+
+		foreach (l in Link.GetAll("AIAttack", 0, 0)) {
+			local ai = sLink(l).source;
+			local dest = sLink(l).dest;
+			if (!IsActiveHostileAI(ai, player)) {
+				continue;
+			}
+			if (AI.GetAlertLevel(ai) < 3) {
+				continue;
+			}
+			if (dest == player || (!ignoreRival && !IsLivingRivalAI(ai, dest, player))) {
+				return {
+					ai = ai,
+					reason = "[GOING GHOST] Alert 3: " + DescribeObj(ai)
+				};
+			}
+		}
+
+		return null;
+	}
+
+	function TriggerDeath(player, culprit, reason) {
+		if (g_GoingGhostState.killed) {
+			return;
+		}
+		g_GoingGhostState.killed = true;
+		if (GetConfigInt("gg_show_reason", 1) != 0) {
+			DarkUI.TextMessage(reason, 4000);
+		}
+		print("[GoingGhost] " + reason);
+
+		local slayer = (culprit > 0 && Object.Exists(culprit)) ? culprit : player;
+		try {
+			Damage.Slay(player, slayer);
+		} catch (e) {
+		}
+		if (!Property.Possessed(player, "HitPoints") || Property.Get(player, "HitPoints") > 0) {
+			try {
+				DarkGame.KillPlayer();
+			} catch (e) {
+			}
+		}
+	}
+
+	function DrawHUD() {
+		try {
+			local player = Object.Named("Player");
+			if (!player || !Object.Exists(player)) {
+				return;
+			}
+
+			local st = g_GoingGhostState;
+			local simTime = Engine.SimTime();
+			local reloaded = (!st.initialized || player != st.lastPlayer || simTime < st.lastSimTime || (st.lastSimTime >= 0 && simTime - st.lastSimTime > 5000));
+			st.lastPlayer = player;
+			st.lastSimTime = simTime;
+
+			if (reloaded) {
+				st.initialized = true;
+				st.killed = false;
+				st.lastLinkCheck = -1;
+			}
+
+			if (st.killed) {
+				return;
+			}
+			if (Property.Possessed(player, "HitPoints") && Property.Get(player, "HitPoints") <= 0) {
+				return;
+			}
+			if (GetConfigInt("gg_enabled", 1) == 0) {
+				return;
+			}
+
+			local onDetected = GetConfigInt("gg_on_detected", 1) != 0;
+			local onCombat = GetConfigInt("gg_on_combat", 1) != 0;
+			local onAlert3 = GetConfigInt("gg_on_alert3", 1) != 0;
+			local ignoreRival = GetConfigInt("gg_ignore_rival_fights", 1) != 0;
+
+			if (onDetected && Quest.Exists("DrAchDetected") && Quest.Get("DrAchDetected") != 0) {
+				local hit = CheckDetected(player);
+				if (hit != null) {
+					TriggerDeath(player, hit.ai, hit.reason);
+					return;
+				}
+			}
+
+			if (st.lastLinkCheck >= 0 && simTime - st.lastLinkCheck < 50) {
+				return;
+			}
+			st.lastLinkCheck = simTime;
+
+			if (onDetected) {
+				local hit = CheckDetected(player);
+				if (hit != null) {
+					TriggerDeath(player, hit.ai, hit.reason);
+					return;
+				}
+			}
+			if (onCombat) {
+				local hit = CheckCombat(player, ignoreRival);
+				if (hit != null) {
+					TriggerDeath(player, hit.ai, hit.reason);
+					return;
+				}
+			}
+			if (onAlert3) {
+				local hit = CheckAlert3(player, ignoreRival);
+				if (hit != null) {
+					TriggerDeath(player, hit.ai, hit.reason);
+					return;
+				}
+			}
+		} catch (e) {
+			print("[GoingGhost] Error in DrawHUD: " + e);
+		}
+	}
+}
+
+g_GoingGhostOverlay <- GoingGhostOverlay();
+DarkOverlay.AddHandler(g_GoingGhostOverlay);
+print("[GoingGhost] Going Ghost v1.0.0 registered.");
