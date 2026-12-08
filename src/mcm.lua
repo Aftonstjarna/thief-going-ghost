@@ -2,7 +2,7 @@ if mcm_registry and mcm_registry.register then
     mcm_registry.register({
         id = "going_ghost",
         title = "Going Ghost",
-        subtitle = "Instant death on detection, Alert 3, or combat",
+        subtitle = "Instant death on detection, enemy alerts, or combat",
         items = {
             { type = "header", label = "Triggers (cam_user.cfg)" },
             {
@@ -20,11 +20,17 @@ if mcm_registry and mcm_registry.register then
                 desc = "Kill Garrett when detected (matches the Detected? stat and Ghost achievement)."
             },
             {
-                type = "bool",
-                var = "gg_on_alert3",
-                label = "Die on Alert Level 3",
-                default = 1,
-                desc = "Kill Garrett when an active hostile enemy reaches Alert Level 3."
+                type = "enum",
+                var = "gg_alert_level",
+                label = "Alert Level Threshold",
+                default = 3,
+                options = {
+                    { 0, "Off" },
+                    { 1, "1: Suspicious" },
+                    { 2, "2: Searching" },
+                    { 3, "3: High Alert" }
+                },
+                desc = "Minimum hostile enemy alert level that kills Garrett (Off disables alert-level triggers)."
             },
             {
                 type = "bool",
@@ -40,7 +46,7 @@ if mcm_registry and mcm_registry.register then
                 var = "gg_ignore_rival_fights",
                 label = "Ignore Rival Faction Fights",
                 default = 1,
-                desc = "Ignore Alert 3 and combat caused solely by rival enemy factions fighting each other."
+                desc = "Ignore enemy alerts and combat caused solely by rival enemy factions fighting each other."
             },
             {
                 type = "bool",

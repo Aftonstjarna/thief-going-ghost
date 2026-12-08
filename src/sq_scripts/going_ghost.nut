@@ -1,6 +1,6 @@
 // Going Ghost mod (going_ghost.kpf)
 // Kills Garrett immediately when detected, when a hostile enemy reaches
-// Alert Level 3, or when a hostile enemy enters combat against you.
+// the configured alert level (default 3), or when a hostile enemy enters combat against you.
 
 if ("g_GoingGhostOverlay" in getroottable() && g_GoingGhostOverlay != null) {
 	try {
@@ -28,6 +28,23 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 			return v.tointeger();
 		}
 		return defaultVal;
+	}
+
+	function GetAlertThreshold() {
+		if (Engine.ConfigIsDefined("gg_alert_level")) {
+			local lvl = GetConfigInt("gg_alert_level", 3);
+			if (lvl < 0) {
+				return 0;
+			}
+			if (lvl > 3) {
+				return 3;
+			}
+			return lvl;
+		}
+		if (Engine.ConfigIsDefined("gg_on_alert3")) {
+			return (GetConfigInt("gg_on_alert3", 1) != 0) ? 3 : 0;
+		}
+		return 3;
 	}
 
 	function HasMetaPropSafe(obj, name) {
@@ -215,18 +232,26 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 		return null;
 	}
 
-	function CheckAlert3(player, ignoreRival) {
+	function CheckAlert(player, minAlert, ignoreRival) {
 		foreach (l in Link.GetAll("AIAwareness", 0, player)) {
 			local ai = sLink(l).source;
 			if (!IsActiveHostileAI(ai, player)) {
 				continue;
 			}
-			if (AI.GetAlertLevel(ai) >= 3 && !(ignoreRival && HasExclusiveOtherAttack(ai, player))) {
-				return {
-					ai = ai,
-					reason = "[GOING GHOST] Alert 3: " + DescribeObj(ai)
-				};
+			if (ignoreRival && HasExclusiveOtherAttack(ai, player)) {
+				continue;
 			}
+			local alertLvl = AI.GetAlertLevel(ai);
+			if (alertLvl < minAlert) {
+				continue;
+			}
+			if (minAlert < 3 && LinkTools.LinkGetData(l, "Level") < minAlert) {
+				continue;
+			}
+			return {
+				ai = ai,
+				reason = "[GOING GHOST] Alert " + alertLvl + ": " + DescribeObj(ai)
+			};
 		}
 
 		foreach (l in Link.GetAll("AIInvest", 0, 0)) {
@@ -238,10 +263,11 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 			if (ignoreRival && (IsLivingRivalAI(ai, dest, player) || HasExclusiveOtherAttack(ai, player))) {
 				continue;
 			}
-			if (AI.GetAlertLevel(ai) >= 3) {
+			local alertLvl = AI.GetAlertLevel(ai);
+			if (alertLvl >= minAlert) {
 				return {
 					ai = ai,
-					reason = "[GOING GHOST] Alert 3: " + DescribeObj(ai)
+					reason = "[GOING GHOST] Alert " + alertLvl + ": " + DescribeObj(ai)
 				};
 			}
 		}
@@ -252,13 +278,14 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 			if (!IsActiveHostileAI(ai, player)) {
 				continue;
 			}
-			if (AI.GetAlertLevel(ai) < 3) {
+			if (ignoreRival && IsLivingRivalAI(ai, dest, player)) {
 				continue;
 			}
-			if (dest == player || (!ignoreRival && !IsLivingRivalAI(ai, dest, player))) {
+			local alertLvl = AI.GetAlertLevel(ai);
+			if (alertLvl >= minAlert) {
 				return {
 					ai = ai,
-					reason = "[GOING GHOST] Alert 3: " + DescribeObj(ai)
+					reason = "[GOING GHOST] Alert " + alertLvl + ": " + DescribeObj(ai)
 				};
 			}
 		}
@@ -325,7 +352,7 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 
 			local onDetected = GetConfigInt("gg_on_detected", 1) != 0;
 			local onCombat = GetConfigInt("gg_on_combat", 1) != 0;
-			local onAlert3 = GetConfigInt("gg_on_alert3", 1) != 0;
+			local minAlert = GetAlertThreshold();
 			local ignoreRival = GetConfigInt("gg_ignore_rival_fights", 1) != 0;
 
 			local drDetected = Quest.Exists("DrAchDetected") && Quest.Get("DrAchDetected") != 0;
@@ -369,8 +396,8 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 					return;
 				}
 			}
-			if (onAlert3) {
-				local hit = CheckAlert3(player, ignoreRival);
+			if (minAlert >= 1) {
+				local hit = CheckAlert(player, minAlert, ignoreRival);
 				if (hit != null) {
 					TriggerDeath(player, hit.ai, hit.reason);
 					return;
