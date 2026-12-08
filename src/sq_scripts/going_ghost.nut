@@ -15,6 +15,8 @@ g_GoingGhostState <- {
 	lastPlayer = 0,
 	lastSimTime = -1,
 	lastLinkCheck = -1,
+	wasDrAchDetected = false,
+	ignoredDrAchDetected = false,
 	killed = false
 };
 
@@ -53,6 +55,28 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 		return name + " (" + obj + ")";
 	}
 
+	function IsExemptFriendlyNPC(ai) {
+		if (Property.Possessed(ai, "NoStatDetect") && Property.Get(ai, "NoStatDetect")) {
+			return true;
+		}
+		if (Property.Possessed(ai, "AI_Team") && Property.Get(ai, "AI_Team") <= 1) {
+			return true;
+		}
+		if (HasMetaPropSafe(ai, "M-GoodGuy")) {
+			return true;
+		}
+		if ((Object.Named("Murus") != 0 && Object.InheritsFrom(ai, "Murus")) ||
+			(Object.Named("Hermit") != 0 && Object.InheritsFrom(ai, "Hermit"))) {
+			return true;
+		}
+		local name = Object.GetName(ai);
+		if (name == "Cutty" || name == "JackTheBoxman" || name == "Brother Murus" ||
+			name == "HostagePriest" || name == "TakeOutGuy" || name == "BeastStooge") {
+			return true;
+		}
+		return false;
+	}
+
 	function IsActiveHostileAI(ai, player) {
 		if (ai <= 0 || ai == player || !Object.Exists(ai)) {
 			return false;
@@ -70,13 +94,7 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 		if (Property.Possessed(ai, "HitPoints") && Property.Get(ai, "HitPoints") <= 0) {
 			return false;
 		}
-		if (Property.Possessed(ai, "AI_Team")) {
-			// 0 = Good (player team), 1 = Neutral
-			if (Property.Get(ai, "AI_Team") <= 1) {
-				return false;
-			}
-		}
-		if (Property.Possessed(ai, "NoStatDetect") && Property.Get(ai, "NoStatDetect")) {
+		if (IsExemptFriendlyNPC(ai)) {
 			return false;
 		}
 		return true;
@@ -116,42 +134,47 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 		return (hasOtherAttack && !hasPlayerAttack);
 	}
 
-	function CheckDetected(player) {
+	function IsAwareDetector(ai, link, player) {
+		if (ai <= 0 || ai == player || !Object.Exists(ai)) {
+			return false;
+		}
+		if (!Object.InheritsFrom(ai, "Creature")) {
+			return false;
+		}
+		if (HasMetaPropSafe(ai, "M-KnockedOut") || HasMetaPropSafe(ai, "M-AI-Stasis")) {
+			return false;
+		}
+		if (Property.Possessed(ai, "AI_Mode") && Property.Get(ai, "AI_Mode") == 5) {
+			return false;
+		}
+		if (Property.Possessed(ai, "HitPoints") && Property.Get(ai, "HitPoints") <= 0) {
+			return false;
+		}
+		return LinkTools.LinkGetData(link, "Level") >= 3 && AI.GetAlertLevel(ai) >= 3;
+	}
+
+	function FindLiveDetector(player) {
 		foreach (l in Link.GetAll("AIAwareness", 0, player)) {
 			local ai = sLink(l).source;
-			if (ai <= 0 || ai == player || !Object.Exists(ai)) {
+			if (!IsAwareDetector(ai, l, player) || IsExemptFriendlyNPC(ai)) {
 				continue;
 			}
-			if (!Object.InheritsFrom(ai, "Creature")) {
-				continue;
-			}
-			if (Property.Possessed(ai, "NoStatDetect") && Property.Get(ai, "NoStatDetect")) {
-				continue;
-			}
-			if (HasMetaPropSafe(ai, "M-KnockedOut") || HasMetaPropSafe(ai, "M-AI-Stasis")) {
-				continue;
-			}
-			if (Property.Possessed(ai, "AI_Mode") && Property.Get(ai, "AI_Mode") == 5) {
-				continue;
-			}
-			if (Property.Possessed(ai, "HitPoints") && Property.Get(ai, "HitPoints") <= 0) {
-				continue;
-			}
-			if (LinkTools.LinkGetData(l, "Level") >= 3 && AI.GetAlertLevel(ai) >= 3) {
-				return {
-					ai = ai,
-					reason = "[GOING GHOST] Detected by " + DescribeObj(ai)
-				};
-			}
-		}
-
-		if (Quest.Exists("DrAchDetected") && Quest.Get("DrAchDetected") != 0) {
 			return {
-				ai = 0,
-				reason = "[GOING GHOST] Detected"
+				ai = ai,
+				reason = "[GOING GHOST] Detected by " + DescribeObj(ai)
 			};
 		}
 		return null;
+	}
+
+	function HasExemptDetector(player) {
+		foreach (l in Link.GetAll("AIAwareness", 0, player)) {
+			local ai = sLink(l).source;
+			if (IsAwareDetector(ai, l, player) && IsExemptFriendlyNPC(ai)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	function CheckCombat(player, ignoreRival) {
@@ -283,6 +306,8 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 				st.initialized = true;
 				st.killed = false;
 				st.lastLinkCheck = -1;
+				st.wasDrAchDetected = false;
+				st.ignoredDrAchDetected = false;
 			}
 
 			if (st.killed) {
@@ -300,10 +325,24 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 			local onAlert3 = GetConfigInt("gg_on_alert3", 1) != 0;
 			local ignoreRival = GetConfigInt("gg_ignore_rival_fights", 1) != 0;
 
-			if (onDetected && Quest.Exists("DrAchDetected") && Quest.Get("DrAchDetected") != 0) {
-				local hit = CheckDetected(player);
-				if (hit != null) {
-					TriggerDeath(player, hit.ai, hit.reason);
+			local drDetected = Quest.Exists("DrAchDetected") && Quest.Get("DrAchDetected") != 0;
+			if (!drDetected) {
+				st.wasDrAchDetected = false;
+				st.ignoredDrAchDetected = false;
+			}
+
+			if (onDetected && drDetected) {
+				local liveHit = FindLiveDetector(player);
+				if (liveHit != null) {
+					TriggerDeath(player, liveHit.ai, liveHit.reason);
+					return;
+				}
+				if (!st.wasDrAchDetected && HasExemptDetector(player)) {
+					st.ignoredDrAchDetected = true;
+				}
+				st.wasDrAchDetected = true;
+				if (!st.ignoredDrAchDetected) {
+					TriggerDeath(player, 0, "[GOING GHOST] Detected");
 					return;
 				}
 			}
@@ -314,7 +353,7 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 			st.lastLinkCheck = simTime;
 
 			if (onDetected) {
-				local hit = CheckDetected(player);
+				local hit = FindLiveDetector(player);
 				if (hit != null) {
 					TriggerDeath(player, hit.ai, hit.reason);
 					return;
