@@ -7,8 +7,8 @@ import shutil
 import zipfile
 from pathlib import Path
 
-MOD_NAME = 'going_ghost'
-README_NAME = 'going_ghost-README.md'
+MOD_NAME = 'ae_gg'
+README_NAME = 'ae_gg-README.md'
 NON_EXTERNAL_DIRS = {"src", "dist", "build", "scripts", "tests", "docs", "__pycache__"}
 
 
