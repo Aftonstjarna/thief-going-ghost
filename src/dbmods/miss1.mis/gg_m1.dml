@@ -1,0 +1,17 @@
+DML1
+
+FINGERPRINT
+{
+	NAME 68 "VisualStealthTest"
+	NAME 101 "HearingStealthTest"
+}
+
++ObjProp "VisualStealthTest" "Scripts"
+{
+	"Script 1" "GoingGhostM1Hook"
+}
+
++ObjProp "HearingStealthTest" "Scripts"
+{
+	"Script 1" "GoingGhostM1Hook"
+}
