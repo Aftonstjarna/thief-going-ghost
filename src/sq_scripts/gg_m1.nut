@@ -6,6 +6,8 @@ if ("g_GoingGhostM1Overlay" in getroottable() && g_GoingGhostM1Overlay != null) 
 	g_GoingGhostM1Overlay = null;
 }
 
+g_GoingGhostSuspend <- false;
+
 g_GoingGhostM1State <- {
 	initialized = false,
 	lastPlayer = 0,
@@ -75,23 +77,11 @@ class GoingGhostM1Overlay extends IDarkOverlayHandler {
 	function DrawHUD() {
 		try {
 			if (!IsM1()) {
-				if (g_GoingGhostM1Overlay != null) {
-					try {
-						DarkOverlay.RemoveHandler(g_GoingGhostM1Overlay);
-					} catch (e) {
-					}
-					g_GoingGhostM1Overlay = null;
-				}
+				getroottable().g_GoingGhostSuspend = false;
 				return;
 			}
 
-			if ("g_GoingGhostOverlay" in getroottable() && g_GoingGhostOverlay != null) {
-				try {
-					DarkOverlay.RemoveHandler(g_GoingGhostOverlay);
-				} catch (e) {
-				}
-				g_GoingGhostOverlay = null;
-			}
+			getroottable().g_GoingGhostSuspend = true;
 
 			local player = Object.Named("Player");
 			if (!player || !Object.Exists(player)) {
@@ -118,6 +108,15 @@ g_GoingGhostM1Overlay <- GoingGhostM1Overlay();
 DarkOverlay.AddHandler(g_GoingGhostM1Overlay);
 
 class GoingGhostM1Hook extends SqRootScript {
+	function OnBeginScript() {
+		try {
+			if (g_GoingGhostM1Overlay != null && g_GoingGhostM1Overlay.IsM1()) {
+				getroottable().g_GoingGhostSuspend = true;
+			}
+		} catch (e) {
+		}
+	}
+
 	function OnTimer() {
 		try {
 			if (message().name == "Retry" && g_GoingGhostM1Overlay != null) {

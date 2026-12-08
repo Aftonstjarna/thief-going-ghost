@@ -291,6 +291,9 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 
 	function DrawHUD() {
 		try {
+			if ("g_GoingGhostSuspend" in getroottable() && g_GoingGhostSuspend) {
+				return;
+			}
 			local player = Object.Named("Player");
 			if (!player || !Object.Exists(player)) {
 				return;
