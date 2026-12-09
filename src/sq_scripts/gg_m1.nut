@@ -58,7 +58,7 @@ class GoingGhostM1Overlay extends IDarkOverlayHandler {
 		g_GoingGhostM1State.endAt = Engine.SimTime() + 4500;
 		local isHearing = (testObj == Object.Named("HearingStealthTest"));
 		local culprit = isHearing ? Object.Named("HearingDetector") : Object.Named("SightDetector");
-		local reason = isHearing ? "[GOING GHOST] Failed Hearing Stealth Test" : "[GOING GHOST] Failed Visual Stealth Test";
+		local reason = "[GOING GHOST] Test Failed";
 
 		if (GetConfigInt("gg_show_reason", 1) != 0) {
 			DarkUI.TextMessage(reason, 4000);
