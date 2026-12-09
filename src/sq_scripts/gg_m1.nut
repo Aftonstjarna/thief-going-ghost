@@ -12,7 +12,9 @@ g_GoingGhostM1State <- {
 	initialized = false,
 	lastPlayer = 0,
 	lastSimTime = -1,
-	killed = false
+	killed = false,
+	endAt = -1,
+	ended = false
 };
 
 class GoingGhostM1Overlay extends IDarkOverlayHandler {
@@ -52,6 +54,8 @@ class GoingGhostM1Overlay extends IDarkOverlayHandler {
 		}
 
 		g_GoingGhostM1State.killed = true;
+		g_GoingGhostM1State.ended = false;
+		g_GoingGhostM1State.endAt = Engine.SimTime() + 4500;
 		local isHearing = (testObj == Object.Named("HearingStealthTest"));
 		local culprit = isHearing ? Object.Named("HearingDetector") : Object.Named("SightDetector");
 		local reason = isHearing ? "[GOING GHOST] Failed Hearing Stealth Test" : "[GOING GHOST] Failed Visual Stealth Test";
@@ -61,6 +65,10 @@ class GoingGhostM1Overlay extends IDarkOverlayHandler {
 		}
 		print("[GoingGhost] " + reason);
 
+		try {
+			Quest.Set("MISSION_COMPLETE", 0);
+		} catch (e) {
+		}
 		local slayer = (culprit > 0 && Object.Exists(culprit)) ? culprit : player;
 		try {
 			Damage.Slay(player, slayer);
@@ -71,6 +79,10 @@ class GoingGhostM1Overlay extends IDarkOverlayHandler {
 				DarkGame.KillPlayer();
 			} catch (e) {
 			}
+		}
+		try {
+			DarkGame.FadeToBlack(4.5);
+		} catch (e) {
 		}
 	}
 
@@ -97,6 +109,15 @@ class GoingGhostM1Overlay extends IDarkOverlayHandler {
 			if (reloaded) {
 				st.initialized = true;
 				st.killed = false;
+				st.endAt = -1;
+				st.ended = false;
+			}
+			if (st.killed && !st.ended && st.endAt >= 0 && simTime >= st.endAt) {
+				st.ended = true;
+				try {
+					DarkGame.EndMission();
+				} catch (e) {
+				}
 			}
 		} catch (e) {
 			print("[GoingGhost] Error in M1 DrawHUD: " + e);
