@@ -1,4 +1,4 @@
-// Going Ghost mod (going_ghost.kpf)
+// Going Ghost mod (ae_gg.kpf)
 // Kills Garrett immediately when detected, when a hostile enemy reaches
 // the configured alert level (default 3), when a hostile enemy enters combat
 // against you, or when campaign damage dealt reaches an optional limit.
@@ -423,4 +423,4 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 
 g_GoingGhostOverlay <- GoingGhostOverlay();
 DarkOverlay.AddHandler(g_GoingGhostOverlay);
-print("[GoingGhost] Going Ghost v1.0.0 registered.");
+print("[GoingGhost] Going Ghost v1.1.0-beta.1 registered.");

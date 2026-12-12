@@ -1,4 +1,4 @@
-# Going Ghost (`going_ghost.kpf`)
+# Going Ghost (`ae_gg.kpf`)
 
 **Author:** Aftonstjarna
 
@@ -13,8 +13,8 @@ Self-contained in a single `.kpf` archive with no `-local` setup required.
 
 1. Open your *Thief: The Dark Project Remastered* install folder
    (In Steam: right-click the game → **Manage** → **Browse local files**).
-2. Copy `going_ghost.kpf` into `$GAME_DIR/mods/`.
-3. Launch the game, open **Extras** → **Mods**, enable **Going Ghost**, and click **Apply**. *(Alternatively, add `kpf:/mods/going_ghost` to `mod_path` in `cam_user.cfg`.)*
+2. Copy `ae_gg.kpf` into `$GAME_DIR/mods/`. *(If upgrading from `v1.0.0`, remove the old `going_ghost.kpf` file first.)*
+3. Launch the game, open **Extras** → **Mods**, enable **Going Ghost**, and click **Apply**. *(Alternatively, add `kpf:/mods/ae_gg` to `mod_path` in `cam_user.cfg`.)*
 
 ## Configuration (Optional)
 
@@ -56,6 +56,12 @@ gg_show_reason 1
 ```
 
 ## Changelog
+
+### v1.1.0-beta.1
+- Added configurable Alert Level threshold (`gg_alert_level`: `Off`, `1: Suspicious`, `2: Searching`, `3: High Alert`, default `3`; preserves `gg_on_alert3` fallback when `gg_alert_level` is unset).
+- Added optional campaign enemy damage dealt fail condition (`gg_damage_limit`: `Off` or `20` down to `1`, tracking `DrSCmDmgDeal + DrSDmgDealt`, with `20` matching Steam Pacifist `< 20` and `1` failing on any damage dealt).
+- Shortened packaged mod filename to `ae_gg.kpf`.
+- Fixed a stability issue during HUD updates on mission load.
 
 ### v1.0.0
 - Initial release: instant player death on detection (`DrAchDetected` / full player awareness), Alert Level 3, or combat, with rival-faction filtering, HUD trigger reason notice, and MCM configuration support.
