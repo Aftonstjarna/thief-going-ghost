@@ -2,7 +2,7 @@
 
 **Author:** Aftonstjarna
 
-Kills Garrett immediately if he is detected (`DrAchDetected`), if an active hostile enemy reaches the configured alert level (default Alert Level 3), or if an active hostile enemy enters combat against you.
+Kills Garrett immediately if he is detected (`DrAchDetected`), if an active hostile enemy reaches the configured alert level (default Alert Level 3), if an active hostile enemy enters combat against you, or if campaign damage dealt reaches an optional limit.
 
 Self-contained in a single `.kpf` archive with no `-local` setup required.
 
@@ -39,6 +39,7 @@ Available settings:
 | `gg_on_detected <0\|1>` | `1` | `1` = Kill Garrett on detection (matches `DrAchDetected` and Steam Ghost checks)<br>`0` = Ignore detection trigger |
 | `gg_alert_level <0\|1\|2\|3>` | `3` | Minimum hostile enemy alert level that kills Garrett:<br>`0` = Off (disable alert-level triggers)<br>`1` = Alert 1 (Low / Suspicious)<br>`2` = Alert 2 (Moderate / Searching)<br>`3` = Alert 3 (High)<br>*(Legacy `gg_on_alert3 <0\|1>` is still respected as a fallback when `gg_alert_level` is unset.)* |
 | `gg_on_combat <0\|1>` | `1` | `1` = Kill Garrett when an active hostile enemy enters combat against you<br>`0` = Ignore combat trigger |
+| `gg_damage_limit <0-20>` | `0` | Fail when campaign damage dealt to enemies (`DrSCmDmgDeal + DrSDmgDealt`) reaches or exceeds this value:<br>`0` = Off (disabled)<br>`20` = Fail at 20+ damage (matches Steam Pacifist `< 20`)<br>`1` = Fail on any damage dealt (`>= 1`) |
 | `gg_ignore_rival_fights <0\|1>` | `1` | `1` = Ignore enemy alerts and combat caused solely by rival enemy factions fighting each other<br>`0` = Trigger on all hostile alert / combat states |
 | `gg_show_reason <0\|1>` | `1` | `1` = Show a brief HUD notice naming the trigger and enemy on death<br>`0` = Kill without showing an on-screen notice |
 
@@ -49,6 +50,7 @@ gg_enabled 1
 gg_on_detected 1
 gg_alert_level 3
 gg_on_combat 1
+gg_damage_limit 0
 gg_ignore_rival_fights 1
 gg_show_reason 1
 ```

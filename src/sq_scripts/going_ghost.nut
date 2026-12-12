@@ -1,6 +1,7 @@
 // Going Ghost mod (going_ghost.kpf)
 // Kills Garrett immediately when detected, when a hostile enemy reaches
-// the configured alert level (default 3), or when a hostile enemy enters combat against you.
+// the configured alert level (default 3), when a hostile enemy enters combat
+// against you, or when campaign damage dealt reaches an optional limit.
 
 if ("g_GoingGhostOverlay" in getroottable() && g_GoingGhostOverlay != null) {
 	try {
@@ -354,6 +355,7 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 			local onCombat = GetConfigInt("gg_on_combat", 1) != 0;
 			local minAlert = GetAlertThreshold();
 			local ignoreRival = GetConfigInt("gg_ignore_rival_fights", 1) != 0;
+			local dmgLimit = GetConfigInt("gg_damage_limit", 0);
 
 			local drDetected = Quest.Exists("DrAchDetected") && Quest.Get("DrAchDetected") != 0;
 			if (!drDetected) {
@@ -373,6 +375,16 @@ class GoingGhostOverlay extends IDarkOverlayHandler {
 				st.wasDrAchDetected = true;
 				if (!st.ignoredDrAchDetected) {
 					TriggerDeath(player, 0, "[GOING GHOST] Detected");
+					return;
+				}
+			}
+
+			if (dmgLimit > 0) {
+				local cmDmg = Quest.Exists("DrSCmDmgDeal") ? Quest.Get("DrSCmDmgDeal") : 0;
+				local misDmg = Quest.Exists("DrSDmgDealt") ? Quest.Get("DrSDmgDealt") : 0;
+				local totalDmg = cmDmg + misDmg;
+				if (totalDmg >= dmgLimit) {
+					TriggerDeath(player, 0, "[GOING GHOST] Damage Dealt (" + totalDmg + "/" + dmgLimit + ")");
 					return;
 				}
 			}
